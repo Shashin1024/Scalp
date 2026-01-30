@@ -90,6 +90,15 @@ public class QuantEngine {
     private double raVpinToxicBuy = 0;
     private double raVpinToxicSell = 0;
 
+    // Toxic Volume Tracking - ACCUMULATORS (Internal)
+    private double vpinToxicVolAccum = 0;
+    private double vpinToxicBuyAccum = 0;
+    private double vpinToxicSellAccum = 0;
+
+    private double raVpinToxicVolAccum = 0;
+    private double raVpinToxicBuyAccum = 0;
+    private double raVpinToxicSellAccum = 0;
+
     private long lastToxicTimeVpin = 0;
     private long lastToxicTimeRaVpin = 0;
 
@@ -217,31 +226,56 @@ public class QuantEngine {
         // Toxic Volume Logic (Standard VPIN)
         if (vpin > 0.7) {
             long now = System.currentTimeMillis();
-            // If more than 5 minutes since last toxic event, reset cumulative counters
+
+            if (!isVpinToxic) {
+                // START of new toxic event
+                isVpinToxic = true;
+                vpinToxicStartTime = now;
+
+                // RESET Accumulators immediately for new event
+                vpinToxicVolAccum = 0;
+                vpinToxicBuyAccum = 0;
+                vpinToxicSellAccum = 0;
+            }
+
+            // Accumulate
+            vpinToxicVolAccum += size;
+            if (isBid) {
+                vpinToxicBuyAccum += size;
+            } else {
+                vpinToxicSellAccum += size;
+            }
+
+            // Update Display Variables to match Accumulator (Live update)
+            vpinToxicVol = vpinToxicVolAccum;
+            vpinToxicBuy = vpinToxicBuyAccum;
+            vpinToxicSell = vpinToxicSellAccum;
+
+            lastToxicTimeVpin = now; // Update timestamp
+
+        } else {
+            // VPIN <= 0.7
+            long now = System.currentTimeMillis();
+
+            if (isVpinToxic) {
+                // END of toxic event
+                isVpinToxic = false;
+                vpinToxicEndTime = now;
+
+                // RESET Accumulators immediately
+                vpinToxicVolAccum = 0;
+                vpinToxicBuyAccum = 0;
+                vpinToxicSellAccum = 0;
+
+                // Display variables remain holding the FINAL value of the event
+            }
+
+            // Check if we need to clear the Display variables (5 minute persistence from
+            // last activity)
             if (now - lastToxicTimeVpin > 5 * 60 * 1000) {
                 vpinToxicVol = 0;
                 vpinToxicBuy = 0;
                 vpinToxicSell = 0;
-            }
-
-            vpinToxicVol += size;
-            if (isBid) {
-                vpinToxicBuy += size;
-            } else {
-                vpinToxicSell += size;
-            }
-
-            lastToxicTimeVpin = now; // Update timestamp
-
-            if (!isVpinToxic) {
-                isVpinToxic = true;
-                vpinToxicStartTime = now;
-            }
-        } else {
-            // VPIN <= 0.7
-            if (isVpinToxic) {
-                isVpinToxic = false;
-                vpinToxicEndTime = System.currentTimeMillis();
             }
         }
 
@@ -267,31 +301,55 @@ public class QuantEngine {
         // Toxic Volume Logic (RA-VPIN)
         if (raVpin > 0.7) {
             long now = System.currentTimeMillis();
-            // If more than 5 minutes since last toxic event, reset cumulative counters
+
+            if (!isRaVpinToxic) {
+                // START of new toxic event
+                isRaVpinToxic = true;
+                raVpinToxicStartTime = now;
+
+                // RESET Accumulators immediately
+                raVpinToxicVolAccum = 0;
+                raVpinToxicBuyAccum = 0;
+                raVpinToxicSellAccum = 0;
+            }
+
+            // Accumulate
+            raVpinToxicVolAccum += size;
+            if (isBid) {
+                raVpinToxicBuyAccum += size;
+            } else {
+                raVpinToxicSellAccum += size;
+            }
+
+            // Update Display Variables to match Accumulator (Live update)
+            raVpinToxicVol = raVpinToxicVolAccum;
+            raVpinToxicBuy = raVpinToxicBuyAccum;
+            raVpinToxicSell = raVpinToxicSellAccum;
+
+            lastToxicTimeRaVpin = now; // Update timestamp
+
+        } else {
+            // RA-VPIN <= 0.7
+            long now = System.currentTimeMillis();
+
+            if (isRaVpinToxic) {
+                // END of toxic event
+                isRaVpinToxic = false;
+                raVpinToxicEndTime = now;
+
+                // RESET Accumulators immediately
+                raVpinToxicVolAccum = 0;
+                raVpinToxicBuyAccum = 0;
+                raVpinToxicSellAccum = 0;
+
+                // Display variables remain holding the FINAL value of the event
+            }
+
+            // Check if we need to clear the Display variables (5 minute persistence)
             if (now - lastToxicTimeRaVpin > 5 * 60 * 1000) {
                 raVpinToxicVol = 0;
                 raVpinToxicBuy = 0;
                 raVpinToxicSell = 0;
-            }
-
-            raVpinToxicVol += size;
-            if (isBid) {
-                raVpinToxicBuy += size;
-            } else {
-                raVpinToxicSell += size;
-            }
-
-            lastToxicTimeRaVpin = now; // Update timestamp
-
-            if (!isRaVpinToxic) {
-                isRaVpinToxic = true;
-                raVpinToxicStartTime = now;
-            }
-        } else {
-            // RA-VPIN <= 0.7
-            if (isRaVpinToxic) {
-                isRaVpinToxic = false;
-                raVpinToxicEndTime = System.currentTimeMillis();
             }
         }
 
